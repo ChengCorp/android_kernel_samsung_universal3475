@@ -349,7 +349,7 @@ static bool convert_bpf_extensions(struct sock_filter *fp,
  *   new_prog = kmalloc(sizeof(struct bpf_insn) * new_len);
  *   bpf_convert_filter(old_prog, old_len, new_prog, &new_len);
  */
-static int bpf_convert_filter(struct sock_filter *prog, int len,
+int bpf_convert_filter(struct sock_filter *prog, int len,
 			      struct bpf_insn *new_prog, int *new_len)
 {
 	int new_flen = 0, pass = 0, target, i;
