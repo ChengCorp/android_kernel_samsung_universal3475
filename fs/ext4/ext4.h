@@ -2965,16 +2965,6 @@ static inline int dir_relax(struct inode *inode) { return 1; }
 
 #define sb_bread_unmovable sb_bread
 
-#ifndef kvfree
-static inline void kvfree(const void *addr)
-{
-	if (is_vmalloc_addr(addr))
-		vfree(addr);
-	else
-		kfree(addr);
-}
-#endif
-
 #define pagevec_lookup_range_tag(pvec, mapping, index, end, tag, nr_pages) \
 	pagevec_lookup_tag(pvec, mapping, index, tag, nr_pages)
 #endif	/* __KERNEL__ */
