@@ -103,6 +103,14 @@
 				/* regulator-always-on = "yes"; optional, exist = enabled */
 				/* regulator-ramp-delay = <100>; optional*/
 			};
+			sm5703_fled {
+				compatible = "siliconmitus,sm5703-fled";
+				flash_current = <1000>;
+				preflash_current = <120>;
+				movie_current = <180>;
+				torch_current = <60>;
+				factory_current = <240>;
+			};
 		};
 	};
 
