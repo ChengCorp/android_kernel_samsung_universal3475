@@ -478,9 +478,10 @@ static void pcpu_split_block(struct pcpu_chunk *chunk, int i,
  * Allocated offset in @chunk on success, -1 if no matching area is
  * found.
  */
-static int pcpu_alloc_area(struct pcpu_chunk *chunk, int size, int align)
+static int pcpu_alloc_area(struct pcpu_chunk *chunk, int size, int align, bool is_atomic)
 {
 	int oslot = pcpu_chunk_slot(chunk);
+	(void)is_atomic;
 	int max_contig = 0;
 	int i, off;
 
