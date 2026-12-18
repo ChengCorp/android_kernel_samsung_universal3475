@@ -449,6 +449,11 @@ struct sk_buff {
 
 /* if you move pkt_type around you also must adapt those constants */
 #ifdef __BIG_ENDIAN_BITFIELD
+#define CLONED_MASK (1 << 6)
+#else
+#define CLONED_MASK (1 << 1)
+#endif
+#ifdef __BIG_ENDIAN_BITFIELD
 #define PKT_TYPE_MAX	(7 << 5)
 #else
 #define PKT_TYPE_MAX	7
