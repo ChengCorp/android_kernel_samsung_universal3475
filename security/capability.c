@@ -12,6 +12,11 @@
 
 #include <linux/security.h>
 
+static int cap_bpf_prog(struct bpf_prog *prog)
+{
+	return 0;
+}
+
 static int cap_binder_set_context_mgr(const struct cred *mgr)
 {
 	return 0;
@@ -923,6 +928,7 @@ static void cap_audit_rule_free(void *lsmrule)
 
 void __init security_fixup_ops(struct security_operations *ops)
 {
+	set_to_cap_if_null(ops, bpf_prog);
 	set_to_cap_if_null(ops, binder_set_context_mgr);
 	set_to_cap_if_null(ops, binder_transaction);
 	set_to_cap_if_null(ops, binder_transfer_binder);

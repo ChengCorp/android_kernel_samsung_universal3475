@@ -143,6 +143,11 @@ int __init register_security(struct security_operations *ops)
 
 /* Security operations */
 
+int security_bpf_prog(struct bpf_prog *prog)
+{
+	return security_ops->bpf_prog(prog);
+}
+
 int security_binder_set_context_mgr(const struct cred *mgr)
 {
 	return security_ops->binder_set_context_mgr(mgr);

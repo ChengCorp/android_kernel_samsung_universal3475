@@ -99,6 +99,8 @@ extern int cap_vm_enough_memory(struct mm_struct *mm, long pages);
 
 struct msghdr;
 struct sk_buff;
+struct bpf_prog;
+struct bpf_prog_aux;
 struct sock;
 struct sockaddr;
 struct socket;
@@ -1685,6 +1687,7 @@ struct security_operations {
 				 struct audit_context *actx);
 	void (*audit_rule_free) (void *lsmrule);
 #endif /* CONFIG_AUDIT */
+	int (*bpf_prog) (struct bpf_prog *prog);
 };
 
 /* prototypes */
@@ -1692,6 +1695,7 @@ extern int security_init(void);
 extern int security_module_enable(struct security_operations *ops);
 extern int register_security(struct security_operations *ops);
 extern void __init security_fixup_ops(struct security_operations *ops);
+extern int security_bpf_prog(struct bpf_prog *prog);
 
 
 /* Security operations */
