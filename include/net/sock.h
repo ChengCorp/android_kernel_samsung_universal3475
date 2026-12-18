@@ -412,6 +412,11 @@ struct sock {
 	u32			sk_classid;
 	struct cgroup           *skcg;
 	struct cg_proto		*sk_cgrp;
+	uid_t		knox_uid;
+	pid_t		knox_pid;
+	__be32		inet_src_masq;
+	char		domain_name[255];
+	__u64		open_time;
 	void			(*sk_state_change)(struct sock *sk);
 	void			(*sk_data_ready)(struct sock *sk, int bytes);
 	void			(*sk_write_space)(struct sock *sk);
