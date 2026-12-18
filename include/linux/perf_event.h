@@ -592,6 +592,7 @@ extern void perf_output_sample(struct perf_output_handle *handle,
 			       struct perf_event_header *header,
 			       struct perf_sample_data *data,
 			       struct perf_event *event);
+extern void perf_event_output(struct perf_event *event, struct perf_sample_data *data, struct pt_regs *regs);
 extern void perf_prepare_sample(struct perf_event_header *header,
 				struct perf_sample_data *data,
 				struct perf_event *event,

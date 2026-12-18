@@ -840,3 +840,56 @@ const struct bpf_func_proto bpf_tail_call_proto = {
 };
 
 
+#include <linux/perf_event.h>
+#include <linux/slab.h>
+u64 bpf_event_output(struct bpf_map *map, u64 flags, void *meta, u64 meta_size,
+		     void *ctx, u64 ctx_size, bpf_ctx_copy_t ctx_copy)
+{
+	struct bpf_array *array = container_of(map, struct bpf_array, map);
+	struct bpf_event_entry *ee;
+	struct perf_sample_data sample_data;
+	struct perf_raw_record rawrec;
+	struct pt_regs regs;
+	void *data = meta;
+	u64 index = flags & BPF_F_INDEX_MASK;
+	u64 total = meta_size + ctx_size;
+	int ret;
+
+	if (unlikely(flags & ~BPF_F_INDEX_MASK))
+		return -EINVAL;
+	if (index == BPF_F_CURRENT_CPU)
+		index = raw_smp_processor_id();
+	if (unlikely(index >= array->map.max_entries))
+		return -E2BIG;
+	ee = READ_ONCE(array->ptrs[index]);
+	if (unlikely(!ee))
+		return -ENOENT;
+	if (unlikely(ee->event->attr.type != PERF_TYPE_SOFTWARE ||
+		     ee->event->attr.config != PERF_COUNT_SW_BPF_OUTPUT))
+		return -EINVAL;
+
+	if (ctx_size) {
+		data = kmalloc(total, GFP_ATOMIC);
+		if (!data)
+			return -ENOMEM;
+		if (meta_size)
+			memcpy(data, meta, meta_size);
+		ret = ctx_copy((char *)data + meta_size, ctx, ctx_size);
+		if (ret) {
+			kfree(data);
+			return -EFAULT;
+		}
+	}
+
+	perf_fetch_caller_regs(&regs);
+	rawrec.size = total;
+	rawrec.data = data;
+	perf_sample_data_init(&sample_data, 0, 0);
+	sample_data.raw = &rawrec;
+	perf_event_output(ee->event, &sample_data, &regs);
+	if (ctx_size)
+		kfree(data);
+	return 0;
+}
+EXPORT_SYMBOL_GPL(bpf_event_output);
+
