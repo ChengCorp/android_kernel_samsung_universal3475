@@ -783,7 +783,7 @@ restart:
 
 	/* hmmm... no space left, create a new chunk */
 	if (is_atomic) {
-		spin_unlock_irqrestore(\&pcpu_lock, flags);
+		spin_unlock_irqrestore(&pcpu_lock, flags);
 		goto fail_unlock_mutex;
 	}
 	spin_unlock_irqrestore(&pcpu_lock, flags);
