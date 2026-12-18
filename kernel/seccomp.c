@@ -423,7 +423,7 @@ free_filter_prog:
 free_filter:
 	kfree(filter);
 free_prog:
-	kfree(fp)
+	kfree(fp);
 	return ERR_PTR(ret);
 }
 
