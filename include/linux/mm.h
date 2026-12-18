@@ -326,6 +326,8 @@ unsigned long vmalloc_to_pfn(const void *addr);
  * On nommu, vmalloc/vfree wrap through kmalloc/kfree directly, so there
  * is no special casing required.
  */
+extern void kvfree(const void *addr);
+
 static inline int is_vmalloc_addr(const void *x)
 {
 #ifdef CONFIG_MMU
