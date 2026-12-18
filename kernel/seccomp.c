@@ -411,7 +411,10 @@ static struct seccomp_filter *seccomp_prepare_filter(struct sock_fprog *fprog)
 	atomic_set(&filter->usage, 1);
 	filter->prog->len = new_len;
 
-	bpf_prog_select_runtime(filter->prog);
+	ret = 0;
+	filter->prog = bpf_prog_select_runtime(filter->prog, &ret);
+	if (ret)
+		goto free_filter_prog;
 
 	return filter;
 
