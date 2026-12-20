@@ -107,6 +107,7 @@ EXPORT_SYMBOL(sock_diag_put_filterinfo);
 
 struct broadcast_sk {
 	struct sock *sk;
+	struct net *net;
 	struct work_struct work;
 };
 
@@ -122,6 +123,7 @@ static void sock_diag_broadcast_destroy_work(struct work_struct *work)
 	struct broadcast_sk *bsk =
 		container_of(work, struct broadcast_sk, work);
 	struct sock *sk = bsk->sk;
+	struct net *net = bsk->net;
 	const struct sock_diag_handler *hndl;
 	struct sk_buff *skb;
 	const enum sknetlink_groups group = sock_diag_destroy_group(sk);
@@ -140,23 +142,39 @@ static void sock_diag_broadcast_destroy_work(struct work_struct *work)
 	mutex_unlock(&sock_diag_table_mutex);
 
 	if (!err)
-		nlmsg_multicast(sock_net(sk)->diag_nlsk, skb, 0, group,
+		nlmsg_multicast(net->diag_nlsk, skb, 0, group,
 				GFP_KERNEL);
 	else
 		kfree_skb(skb);
 out:
 	sk_destruct(sk);
+	put_net(net);
 	kfree(bsk);
 }
 
 void sock_diag_broadcast_destroy(struct sock *sk)
 {
 	/* Note, this function is often called from an interrupt context. */
-	struct broadcast_sk *bsk =
-		kmalloc(sizeof(struct broadcast_sk), GFP_ATOMIC);
-	if (!bsk)
+	struct broadcast_sk *bsk;
+	struct net *net;
+
+	/* Upstream b922622ec6ef skips kernel sockets (!sk->sk_net_refcnt)
+	 * because they do not pin their netns. 3.10 has no sk_net_refcnt;
+	 * its kernel sockets drop the netns reference in sk_change_net().
+	 * Pin the netns for the deferred work instead, and do not broadcast
+	 * a socket whose netns is already being torn down.
+	 */
+	net = maybe_get_net(sock_net(sk));
+	if (!net)
 		return sk_destruct(sk);
+
+	bsk = kmalloc(sizeof(struct broadcast_sk), GFP_ATOMIC);
+	if (!bsk) {
+		put_net(net);
+		return sk_destruct(sk);
+	}
 	bsk->sk = sk;
+	bsk->net = net;
 	INIT_WORK(&bsk->work, sock_diag_broadcast_destroy_work);
 	queue_work(broadcast_wq, &bsk->work);
 }
