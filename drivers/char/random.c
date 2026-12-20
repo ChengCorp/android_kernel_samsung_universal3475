@@ -618,6 +618,11 @@ retry:
 		if (r->entropy_total > 128) {
 			r->initialized = 1;
 			r->entropy_total = 0;
+			if (r == &nonblocking_pool) {
+				wake_up_interruptible(&urandom_init_wait);
+				pr_notice("random: %s pool is initialized\n",
+					  r->name);
+			}
 		}
 	}
 
