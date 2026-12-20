@@ -9062,6 +9062,11 @@ static struct genl_multicast_group nl80211_scan_mcgrp = {
 static struct genl_multicast_group nl80211_regulatory_mcgrp = {
 	.name = "regulatory",
 };
+#ifdef CONFIG_CFG80211_SUPPORT_VENDOR_COMMANDS
+static struct genl_multicast_group nl80211_vendor_mcgrp = {
+	.name = "vendor",
+};
+#endif
 
 /* notification functions */
 
@@ -10926,7 +10931,7 @@ void __cfg80211_send_event_skb(struct sk_buff *skb, gfp_t gfp)
 	genlmsg_end(skb, hdr);
 
 	if (data->nla_type == NL80211_ATTR_VENDOR_DATA)
-		mcgrp = NL80211_MCGRP_VENDOR;
+		mcgrp = nl80211_vendor_mcgrp.id;
 
 //	genlmsg_multicast_netns(&nl80211_fam, wiphy_net(&rdev->wiphy), skb, 0,
 	genlmsg_multicast_netns(wiphy_net(&rdev->wiphy), skb, 0,
@@ -10998,6 +11003,12 @@ int nl80211_init(void)
 	err = genl_register_mc_group(&nl80211_fam, &nl80211_mlme_mcgrp);
 	if (err)
 		goto err_out;
+
+#ifdef CONFIG_CFG80211_SUPPORT_VENDOR_COMMANDS
+	err = genl_register_mc_group(&nl80211_fam, &nl80211_vendor_mcgrp);
+	if (err)
+		goto err_out;
+#endif
 
 #ifdef CONFIG_NL80211_TESTMODE
 	err = genl_register_mc_group(&nl80211_fam, &nl80211_testmode_mcgrp);
