@@ -395,3 +395,41 @@ static int __init sec_tsp_log_late_init(void)
 late_initcall(sec_tsp_log_late_init);
 #endif /* CONFIG_SEC_DEBUG_TSP_LOG */
 
+#ifdef CONFIG_SEC_DEBUG_TIMA_LOG
+/*
+ * The bootloader passes sec_tima_log=<size>@<base> for the TIMA log
+ * buffer that the secure world may write. Reserve it before the page
+ * allocator is set up (this __setup handler runs from start_kernel()
+ * before mm_init() releases boot memory), as Samsung's Exynos 3475
+ * sec_log.c does. TIMA RKP is not used on this device.
+ */
+static int __init sec_tima_log_setup(char *str)
+{
+	unsigned size = memparse(str, &str);
+	unsigned long base = 0;
+	/* If we encounter any problem parsing str ... */
+	if (!size || size != roundup_pow_of_two(size) || *str != '@'
+		|| kstrtoul(str + 1, 0, &base))
+			goto out;
+
+#ifdef CONFIG_NO_BOOTMEM
+	if (memblock_is_region_reserved(base, size) ||
+		memblock_reserve(base, size)) {
+#else
+	if (reserve_bootmem(base, size, BOOTMEM_EXCLUSIVE)) {
+#endif
+			pr_err("%s: failed reserving size %d " \
+						"at base 0x%lx\n", __func__, size, base);
+			goto out;
+	}
+	pr_info("tima: sec_tima_log reserved 0x%08lx-0x%08lx (%u KiB)\n",
+		base, base + size - 1, size >> 10);
+
+	return 1;
+out:
+	pr_err("tima: sec_tima_log not reserved\n");
+	return 0;
+}
+__setup("sec_tima_log=", sec_tima_log_setup);
+#endif /* CONFIG_SEC_DEBUG_TIMA_LOG */
+
