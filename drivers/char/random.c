@@ -1395,6 +1395,63 @@ const struct file_operations urandom_fops = {
 	.llseek = noop_llseek,
 };
 
+/*
+ * Each time the timer fires, we expect that we got an unpredictable
+ * jump in the cycle counter. Even if the timer is running on another
+ * CPU, the timer activity will be touching the stack of the CPU that is
+ * generating entropy..
+ *
+ * Note that we don't re-arm the timer in the timer itself - we are
+ * happy to be scheduled away, since that just makes the load more
+ * complex, but we do not want the timer to keep ticking unless the
+ * entropy loop is running.
+ *
+ * So the re-arming always happens in the entropy loop itself.
+ *
+ * In this kernel the pool that gates getrandom() is the nonblocking
+ * pool, which add_interrupt_randomness() also credits directly until it
+ * is initialized, so the timer credits that pool.
+ */
+static void entropy_timer(unsigned long data)
+{
+	credit_entropy_bits(&nonblocking_pool, 1);
+}
+
+/*
+ * If we have an actual cycle counter, see if we can
+ * generate enough entropy with timing noise
+ */
+static void try_to_generate_entropy(void)
+{
+	struct {
+		cycles_t now;
+		struct timer_list timer;
+	} stack;
+
+	stack.now = get_cycles();
+
+	/* Slow counter - or none. Don't even bother */
+	if (stack.now == get_cycles())
+		return;
+
+	pr_info_once("random: entropy fallback active for %s\n",
+		     current->comm);
+
+	setup_timer_on_stack(&stack.timer, entropy_timer, 0);
+	while (!nonblocking_pool.initialized) {
+		if (!timer_pending(&stack.timer))
+			mod_timer(&stack.timer, jiffies + 1);
+		mix_pool_bytes(&nonblocking_pool, &stack.now,
+			       sizeof(stack.now));
+		schedule();
+		stack.now = get_cycles();
+	}
+
+	del_timer_sync(&stack.timer);
+	destroy_timer_on_stack(&stack.timer);
+	mix_pool_bytes(&nonblocking_pool, &stack.now, sizeof(stack.now));
+}
+
 SYSCALL_DEFINE3(getrandom, char __user *, buf, size_t, count,
 		unsigned int, flags)
 {
@@ -1410,10 +1467,17 @@ SYSCALL_DEFINE3(getrandom, char __user *, buf, size_t, count,
 	if (unlikely(nonblocking_pool.initialized == 0)) {
 		if (flags & GRND_NONBLOCK)
 			return -EAGAIN;
-		wait_event_interruptible(urandom_init_wait,
-					 nonblocking_pool.initialized);
-		if (signal_pending(current))
-			return -ERESTARTSYS;
+		do {
+			long ret;
+
+			ret = wait_event_interruptible_timeout(urandom_init_wait,
+					nonblocking_pool.initialized, HZ);
+			if (ret < 0)
+				return ret;
+			if (ret > 0)
+				break;
+			try_to_generate_entropy();
+		} while (!nonblocking_pool.initialized);
 	}
 	return urandom_read(NULL, buf, count, NULL);
 }
