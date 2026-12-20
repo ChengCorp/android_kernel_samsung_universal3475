@@ -1490,6 +1490,7 @@ struct sock *sk_clone_lock(const struct sock *sk, const gfp_t priority)
 		sock_copy(newsk, sk);
 
 		newsk->sk_prot_creator = sk->sk_prot;
+		atomic64_set(&newsk->sk_cookie, 0);
 
 		/* SANITY */
 		get_net(sock_net(newsk));
